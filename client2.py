@@ -521,9 +521,8 @@ def process_packet(line):
     sensor_id, data, control, controls = parse_packet(line)
 
     print("\n" + "=" * 70)
-    print("Sensör ID     : %s" % sensor_id)
-    print("Alınan veri   : %s  (%d bayt)" % (show(data), len(data)))
-    print("Gelen kontrol : %s" % control)
+    print("Alınan paket:")
+    print(format_packet(line))
 
     # --- 2) Üç yöntemle denetle ----------------------------------------------------------
     # Her check fonksiyonu kontrol bilgisini alınan veriden YENİDEN hesaplar ve gelenle karşılaştırır.
@@ -576,6 +575,53 @@ def process_packet(line):
     save_result([datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), sensor_id, show(data),
                  status_text(r2d["ok"]), status_text(rcrc["ok"]), ham_detect,
                  rham["correction"], corrected_str])
+
+
+# =============================================================================
+# PAKETİ EKRANDA OKUNAKLI GÖSTERME
+# =============================================================================
+
+def format_packet(packet):
+    """
+    Bir paketi ekranda alt alta, okunaklı bloklar hâlinde göstermek için metne çevirir.
+    Ağa giden paket DEĞİŞMEZ (yine tek satır, '|' ve ';' ile ayrılmış); bu fonksiyon
+    yalnızca terminal çıktısını düzenler. Örnek çıktı:
+
+      Sensör ID : SENSOR01
+      Veri      : TEMP=23.7;HUM=66;AIR=62;PRES=1040  (33 bayt)
+      2DPARITY  : Satır eşlikleri (33 bit) : 1100110011...
+                  Sütun eşlikleri (8 bit)  : 00110000
+      CRC16     : 38B5
+      HAMMING   : 33 blok x 5 bit (p1 p2 p4 p8 p0) = 165 bit
+                   1-8  : 00010 11001 01010 01001 01110 01011 01100 01111
+                   9-16 : ...
+    """
+    # Paketi alanlarına ayır: SENSOR_ID | DATA | KONTROL_BİLGİLERİ
+    sensor_id, data, control = packet.rstrip("\r\n").split("|")
+    # Kontrol bilgilerini yöntem adına göre sözlüğe çevir: {'2DPARITY': ..., 'CRC16': ..., 'HAMMING': ...}
+    controls = dict(item.split(":", 1) for item in control.split(";"))
+    raw = to_bytes(data)
+
+    lines = ["  Sensör ID : %s" % sensor_id,
+             "  Veri      : %s  (%d bayt)" % (show(raw), len(raw))]
+
+    # 2B Eşlik: '_' işaretinden önce satır eşlikleri, sonra sütun eşlikleri gelir
+    row, _, col = controls.get("2DPARITY", "").partition("_")
+    lines.append("  2DPARITY  : Satır eşlikleri (%d bit) : %s" % (len(row), row))
+    lines.append("              Sütun eşlikleri (%d bit)  : %s" % (len(col), col))
+
+    # CRC-16: 4 haneli onaltılık değer
+    lines.append("  CRC16     : %s" % controls.get("CRC16", ""))
+
+    # Hamming: her karakter için 5 bit (p1 p2 p4 p8 p0). Okunabilirlik için 5'erli
+    # gruplara ayrılır ve her satırda 8 grup (8 karakterin kontrol bitleri) gösterilir.
+    ham = controls.get("HAMMING", "")
+    groups = [ham[i:i + 5] for i in range(0, len(ham), 5)]
+    lines.append("  HAMMING   : %d blok x 5 bit (p1 p2 p4 p8 p0) = %d bit" % (len(groups), len(ham)))
+    for i in range(0, len(groups), 8):
+        label = "%d-%d" % (i + 1, min(i + 8, len(groups)))
+        lines.append("              %-5s : %s" % (label, " ".join(groups[i:i + 8])))
+    return "\n".join(lines)
 
 
 def main():

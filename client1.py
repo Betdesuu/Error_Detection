@@ -6,8 +6,8 @@ client1.py — İSTEMCİ 1: IoT SENSÖR DÜĞÜMÜ (GÖNDERİCİ)
 Grup üyeleri: Betül Tütüncü (2310205016), ...
 
 Görevi (dokümandaki Bölüm 2-A):
-    1. Sensör verisi üretir (sıcaklık, nem, hava kalitesi, basınç).
-       Fiziksel sensör zorunlu değil: veri rastgele üretilir veya kullanıcı elle girer.
+    1. Sensör verisini hazırlar (sıcaklık, nem, hava kalitesi, basınç).
+       Fiziksel sensör zorunlu değil: sabit bir örnek veri gönderilir veya kullanıcı değerleri elle girer.
     2. Veriyi belirlenen paket biçimine sokar.
     3. Gruba atanan 3 hata tespit yöntemiyle (2B Eşlik, CRC-16, Hamming) kontrol
        bilgisini hesaplar ve hesaplama adımlarını ekranda gösterir.
@@ -19,7 +19,6 @@ Görevi (dokümandaki Bölüm 2-A):
 """
 
 import argparse
-import random
 import socket
 
 
@@ -338,20 +337,15 @@ def build_packet(sensor_id, data):
 SENSOR_ID = "SENSOR01"   # Bu sensör düğümünün kimliği; her pakete eklenir.
 
 
-def generate_sensor_data():
-    """
-    Rastgele ama gerçekçi aralıklarda sensör verisi üretir.
-    Biçim dokümandaki örnekle aynıdır: ANAHTAR=DEĞER çiftleri ';' ile ayrılır.
-        TEMP : Sıcaklık (°C)               15.0 - 35.0
-        HUM  : Bağıl nem (%)               30 - 90
-        AIR  : Hava kalitesi indeksi       0 - 150
-        PRES : Ortam basıncı (hPa)         980 - 1040
-    """
-    temp = round(random.uniform(15.0, 35.0), 1)
-    hum = random.randint(30, 90)
-    air = random.randint(0, 150)
-    pres = random.randint(980, 1040)
-    return "TEMP=%s;HUM=%d;AIR=%d;PRES=%d" % (temp, hum, air, pres)
+# Menüdeki 1. seçenekte gönderilen SABİT sensör verisi.
+# Biçim dokümandaki örnekle aynıdır: ANAHTAR=DEĞER çiftleri ';' ile ayrılır.
+#     TEMP : Sıcaklık (°C)            = 23.7
+#     HUM  : Bağıl nem (%)            = 66
+#     AIR  : Hava kalitesi indeksi    = 62
+#     PRES : Ortam basıncı (hPa)      = 1040
+# Veri her seferinde aynı olduğu için testler tekrarlanabilir: aynı veri, aynı
+# kontrol bilgisi (2B Eşlik, CRC, Hamming) ve Sunucuda --seed ile aynı bozmalar.
+FIXED_SENSOR_DATA = "TEMP=23.7;HUM=66;AIR=62;PRES=1040"
 
 
 # Elle giriş için sorulacak alanlar: (anahtar, ekranda gösterilecek soru, zorunlu mu?, tam sayı mı?)
@@ -423,6 +417,53 @@ def show_calculations(data):
     print("      => Kontrol bilgisi: %s" % hamming_encode(data))
 
 
+# =============================================================================
+# PAKETİ EKRANDA OKUNAKLI GÖSTERME
+# =============================================================================
+
+def format_packet(packet):
+    """
+    Bir paketi ekranda alt alta, okunaklı bloklar hâlinde göstermek için metne çevirir.
+    Ağa giden paket DEĞİŞMEZ (yine tek satır, '|' ve ';' ile ayrılmış); bu fonksiyon
+    yalnızca terminal çıktısını düzenler. Örnek çıktı:
+
+      Sensör ID : SENSOR01
+      Veri      : TEMP=23.7;HUM=66;AIR=62;PRES=1040  (33 bayt)
+      2DPARITY  : Satır eşlikleri (33 bit) : 1100110011...
+                  Sütun eşlikleri (8 bit)  : 00110000
+      CRC16     : 38B5
+      HAMMING   : 33 blok x 5 bit (p1 p2 p4 p8 p0) = 165 bit
+                   1-8  : 00010 11001 01010 01001 01110 01011 01100 01111
+                   9-16 : ...
+    """
+    # Paketi alanlarına ayır: SENSOR_ID | DATA | KONTROL_BİLGİLERİ
+    sensor_id, data, control = packet.rstrip("\r\n").split("|")
+    # Kontrol bilgilerini yöntem adına göre sözlüğe çevir: {'2DPARITY': ..., 'CRC16': ..., 'HAMMING': ...}
+    controls = dict(item.split(":", 1) for item in control.split(";"))
+    raw = to_bytes(data)
+
+    lines = ["  Sensör ID : %s" % sensor_id,
+             "  Veri      : %s  (%d bayt)" % (show(raw), len(raw))]
+
+    # 2B Eşlik: '_' işaretinden önce satır eşlikleri, sonra sütun eşlikleri gelir
+    row, _, col = controls.get("2DPARITY", "").partition("_")
+    lines.append("  2DPARITY  : Satır eşlikleri (%d bit) : %s" % (len(row), row))
+    lines.append("              Sütun eşlikleri (%d bit)  : %s" % (len(col), col))
+
+    # CRC-16: 4 haneli onaltılık değer
+    lines.append("  CRC16     : %s" % controls.get("CRC16", ""))
+
+    # Hamming: her karakter için 5 bit (p1 p2 p4 p8 p0). Okunabilirlik için 5'erli
+    # gruplara ayrılır ve her satırda 8 grup (8 karakterin kontrol bitleri) gösterilir.
+    ham = controls.get("HAMMING", "")
+    groups = [ham[i:i + 5] for i in range(0, len(ham), 5)]
+    lines.append("  HAMMING   : %d blok x 5 bit (p1 p2 p4 p8 p0) = %d bit" % (len(groups), len(ham)))
+    for i in range(0, len(groups), 8):
+        label = "%d-%d" % (i + 1, min(i + 8, len(groups)))
+        lines.append("              %-5s : %s" % (label, " ".join(groups[i:i + 8])))
+    return "\n".join(lines)
+
+
 def main():
     # Komut satırı parametreleri: Sunucunun IP adresi ve portu değiştirilebilir.
     parser = argparse.ArgumentParser(description="İstemci 1 - IoT Sensör Düğümü")
@@ -448,7 +489,7 @@ def main():
     try:
         while True:
             # --- Menü: veri nasıl üretilecek? ----------------------------------
-            print("\n[1] Rastgele sensör verisi üret ve gönder")
+            print("\n[1] Sabit sensör verisini gönder (%s)" % FIXED_SENSOR_DATA)
             print("[2] Sensör verisini elle gir ve gönder")
             print("[q] Çıkış")
             choice = input("Seçim: ").strip().lower()
@@ -456,7 +497,7 @@ def main():
             if choice == "q":
                 break
             elif choice == "1":
-                text = generate_sensor_data()
+                text = FIXED_SENSOR_DATA
             elif choice == "2":
                 text = ask_manual_data()
             else:
@@ -473,7 +514,8 @@ def main():
             # --- Paketi oluştur ve gönder ----------------------------------------
             # build_packet: SENSOR_ID|DATA|2DPARITY:..;CRC16:..;HAMMING:..
             packet = build_packet(SENSOR_ID, data)
-            print("\nGönderilen paket:\n  %s" % packet)
+            print("\nGönderilen paket:")
+            print(format_packet(packet))
 
             # Paketin sonuna '\n' eklenir (çerçeveleme). sendall(), verinin tamamı
             # gönderilene kadar bekler. Wireshark'ta bu paket PSH,ACK bayraklı bir
