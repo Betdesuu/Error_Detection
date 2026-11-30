@@ -1,14 +1,5 @@
-[2026-11-30 12:49:09] İstemci 1 bağlandı: 127.0.0.1:52276
-[2026-11-30 12:50:50] SENSOR01 | Bozma Yok (No Error) | Veri değiştirilmeden iletildi | orijinal=TEMP=20.0;HUM=10;AIR=30 | bozuk=TEMP=20.0;HUM=10;AIR=30
-[2026-11-30 12:53:37] İstemci 1 bağlandı: 127.0.0.1:63449
-[2026-11-30 12:54:32] SENSOR01 | Karakter Değiştirme (Character Substitution) | Konum 10: 'H' -> 'm'  (01001000 -> 01101101, 3 bit değişti) | orijinal=TEMP=18.4;HUM=58;AIR=105;PRES=986 | bozuk=TEMP=18.4;mUM=58;AIR=105;PRES=986
-[2026-11-30 12:57:24] SENSOR01 | Karakter Ekleme (Character Insertion) | Konum 14'ye '.' eklendi  (uzunluk 34 -> 35 bayt) | orijinal=TEMP=20.7;HUM=65;AIR=122;PRES=1039 | bozuk=TEMP=20.7;HUM=.65;AIR=122;PRES=1039
-[2026-11-30 12:58:56] SENSOR01 | Çoklu Bit Çevirme (Multiple Bit Flips) | 3 bit çevrildi: bit 38 (bayt 4 '=', b1), bit 46 (bayt 5 '3', b1), bit 108 (bayt 13 '=', b3) | orijinal=TEMP=33.0;HUM=34;AIR=98;PRES=1028 | bozuk=TEMP?13.0;HUM534;AIR=98;PRES=1028
-[2026-11-30 13:30:08] İstemci 1 bağlandı: 127.0.0.1:51976
-[2026-11-30 13:31:40] SENSOR01 | Bozma Yok (No Error) | Veri değiştirilmeden iletildi | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=62;PRES=1040
-[2026-11-30 13:31:58] SENSOR01 | Karakter Değiştirme (Character Substitution) | Konum 26: 'E' -> 'k'  (01000101 -> 01101011, 4 bit değişti) | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=62;PRkS=1040
-[2026-11-30 13:37:18] İstemci 1 bağlandı: 127.0.0.1:64999
-[2026-11-30 13:37:53] SENSOR01 | Bozma Yok (No Error) | Veri değiştirilmeden iletildi | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=62;PRES=1040
-[2026-11-30 13:38:16] SENSOR01 | Karakter Değiştirme (Character Substitution) | Konum 28: '=' -> 'x'  (00111101 -> 01111000, 3 bit değişti) | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=62;PRESx1040
-[2026-11-30 13:39:42] SENSOR01 | Karakter Ekleme (Character Insertion) | Konum 26'ye '0' eklendi  (uzunluk 33 -> 34 bayt) | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=62;PR0ES=1040
-[2026-11-30 13:41:17] SENSOR01 | Çoklu Bit Çevirme (Multiple Bit Flips) | 3 bit çevrildi: bit 181 (bayt 22 '2', b2), bit 193 (bayt 24 'P', b6), bit 227 (bayt 28 '=', b4) | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=66;\x10RES-1040
+[2026-11-30 14:06:18] İstemci 1 bağlandı: 127.0.0.1:65239
+[2026-11-30 14:06:34] SENSOR01 | Bozma Yok (No Error) | Veri değiştirilmeden iletildi | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=62;PRES=1040
+[2026-11-30 14:07:46] SENSOR01 | Karakter Değiştirme (Character Substitution) | Konum 24: 'P' -> 'v'  (01010000 -> 01110110, 3 bit değişti) | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=62;vRES=1040
+[2026-11-30 14:09:07] SENSOR01 | Karakter Ekleme (Character Insertion) | Konum 22'ye '7' eklendi  (uzunluk 33 -> 34 bayt) | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEMP=23.7;HUM=66;AIR=672;PRES=1040
+[2026-11-30 14:10:22] SENSOR01 | Çoklu Bit Çevirme (Multiple Bit Flips) | 3 bit çevrildi: bit 25 (bayt 3 'P', b6), bit 132 (bayt 16 ';', b3), bit 208 (bayt 26 'E', b7) | orijinal=TEMP=23.7;HUM=66;AIR=62;PRES=1040 | bozuk=TEM\x10=23.7;HUM=663AIR=62;PR\xc5S=1040

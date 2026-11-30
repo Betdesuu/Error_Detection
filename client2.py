@@ -250,6 +250,17 @@ def crc16_encode(data):
     return "%04X" % crc16_compute(data)
 
 
+def crc16_steps_text(data):
+    """CRC hesaplama adımlarını ekranda göstermek için tablo üretir."""
+    steps = []
+    crc16_compute(data, steps)
+    lines = ["      Başlangıç değeri: 0x%04X, polinom: 0x%04X" % (CRC16_INIT, CRC16_POLY)]
+    for i, (byte, crc) in enumerate(steps):
+        lines.append("      %2d. bayt %-6s (0x%02X) işlendi -> ara CRC = 0x%04X"
+                     % (i + 1, "\'" + show(bytes([byte])) + "\'", byte, crc))
+    return "\n".join(lines)
+
+
 def crc16_check(data, control):
     """
     ALICI: Gelen veriden CRC'yi yeniden hesaplar, gelen CRC ile karşılaştırır.
@@ -440,24 +451,44 @@ def hamming_check(data, control):
             "blocks": blocks, "calc": calc}
 
 
-def hamming_blocks_text(result):
-    """Alıcıdaki Hamming çözümlemesini (hatalı bloklar) ekranda göstermek için metin üretir."""
-    status_tr = {"OK": "hata yok", "P0": "yalnızca p0 farklı (veri sağlam)",
+def hamming_receiver_table(data, control, result):
+    """
+    ALICI: Hamming kontrolünü HER blok (karakter) için tablo hâlinde gösterir.
+    (Doküman Bölüm 10: alıcı tarafındaki hesaplamalar da gösterilmeli.)
+
+    Her satırda:
+        Gelen       -> İstemci 1'in gönderdiği kontrol bitleri (p1 p2 p4 p8 | p0)
+        Hesaplanan  -> Alınan karakterden İstemci 2'nin yeniden hesapladığı kontrol bitleri
+        Sendrom     -> Gelen ile hesaplananın FARKLI olduğu kontrol bitlerinin konum toplamı.
+                       Örn. p2 ve p4 farklıysa sendrom = 2 + 4 = 6 -> 6. konumdaki bit bozuk.
+                       Sendrom 0 ise o karakterde hata yoktur.
+        Durum       -> hamming_decode_byte'ın kararı (hata yok / düzeltildi / düzeltilemez)
+    """
+    # Veri uzunluğu ile blok sayısı tutmuyorsa (karakter ekleme) bloklar eşleştirilemez.
+    if not result["blocks"]:
+        return ("      Gelen kontrol bitleri %d blok, alınan veri %d karakter.\n"
+                "      Hangi karakterin fazla/eksik olduğu bilinemediği için bloklar eşleştirilemiyor."
+                % (len(control) // HAMMING_BITS_PER_BLOCK, len(data)))
+
+    status_tr = {"OK": "hata yok", "P0": "sadece p0 farklı, veri sağlam",
                  "CORRECTED": "TEK bit hatası -> düzeltildi",
                  "DOUBLE": "ÇİFT bit hatası -> düzeltilemez",
                  "UNCORRECTABLE": "geçersiz sendrom -> düzeltilemez"}
-    if not result["blocks"]:
-        return "      Bloklar hizalanamadı: veri uzunluğu kontrol bitleriyle uyuşmuyor."
-    lines = []
+    lines = ["      Blok | Kar.    | Veri bitleri | Gelen        | Hesaplanan   | Sendrom    | Durum",
+             "           |         |              | p1p2p4p8 p0  | p1p2p4p8 p0  |            |",
+             "      -----+---------+--------------+--------------+--------------+------------+------------------"]
     for r in result["blocks"]:
-        if r["status"] == "OK":
-            continue
-        line = "      Blok %2d  alınan %-8s sendrom=%2d  -> %s" % (
-            r["index"], "'" + show(bytes([r["received"]])) + "'", r["syndrome"], status_tr[r["status"]])
-        if r["status"] == "CORRECTED":
-            line += " (konum %d çevrildi, yeni karakter %s)" % (r["error_pos"], "'" + show(bytes([r["byte"]])) + "'")
-        lines.append(line)
-    return "\n".join(lines) if lines else "      Tüm blokların sendromu 0."
+        i, b = r["index"], r["received"]
+        sent = control[i * 5:(i + 1) * 5]                 # Gelen 5 kontrol biti
+        calc = hamming_encode_byte(b)[1]                  # Alınan karakterden yeniden hesaplanan 5 bit
+        # Sendromu açıkça göster: p1, p2, p4, p8 bitlerinden hangileri farklı?
+        diffs = [p for p, g, h in zip(HAMMING_PARITY_POS, sent[:4], calc[:4]) if g != h]
+        synd = "0" if not diffs else ("%d" % diffs[0] if len(diffs) == 1
+                                      else "+".join(str(p) for p in diffs) + "=%d" % sum(diffs))
+        lines.append("      %4d | %-7s | %-12s | %-12s | %-12s | %-10s | %s"
+                     % (i, "'" + show(bytes([b])) + "'", byte_to_bits(b),
+                        sent[:4] + " " + sent[4], calc[:4] + " " + calc[4], synd, status_tr[r["status"]]))
+    return "\n".join(lines)
 
 
 # =============================================================================
@@ -538,13 +569,14 @@ def process_packet(line):
     print("      Hesaplanan : %s" % r2d["calc"])
     print("      Sonuç      : %s" % r2d["reason"])
 
-    print("\n  [2] CRC-16 — alınan veriden yeniden hesaplanan CRC:")
+    print("\n  [2] CRC-16 — alınan veriden bayt bayt yeniden hesaplanan CRC:")
+    print(crc16_steps_text(data))
     print("      Gelen      : %s" % controls.get("CRC16", ""))
     print("      Hesaplanan : %s" % rcrc["calc"])
     print("      Sonuç      : %s" % rcrc["reason"])
 
-    print("\n  [3] HAMMING — her blok için sendrom hesabı:")
-    print(hamming_blocks_text(rham))
+    print("\n  [3] HAMMING — her blok (karakter) için sendrom hesabı:")
+    print(hamming_receiver_table(data, controls.get("HAMMING", ""), rham))
     print("      Sonuç      : %s" % rham["reason"])
 
     # --- 4) Karşılaştırmalı sonuç tablosu --------------------------------------------------
